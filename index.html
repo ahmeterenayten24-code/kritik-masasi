@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kritik Masası</title>
+<meta name="claude:search" content="Mimari pafta ve plan görselleri için kritik ekranı. Görseli yükleyip üzerinde alanları kutuyla işaretliyorsun, her alana hoca gibi kritik yazıyorsun; araç numaralı işaretli görseli ve görsel düzeltme ya da çizim revizyonu için hazır istemi çıkarıyor. Beyaz eskiz kâğıdı ve kırmızı düzeltme kalemi görünümünde.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: jüri masası — kısa, net, hoca dili
+   IDEA: kırmızı kalemle işaretlenmiş eskiz kâğıdı
+   PICTURE: yüklenen pafta/plan, üstünde numaralı kırmızı kutular
+   COLOUR and TYPE: beyaz kâğıt, siyah mürekkep, tek kırmızı vurgu; Instrument Sans + Caveat (el yazısı numaralar)
+   LAYOUT: solda büyük kâğıt, sağda kritik listesi; telefonda alt alta */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#141414,#ececec);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e4e4e4,#2c2c2c);--red:#d7261e;--soft:light-dark(#fff3f2,#2a1312)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,textarea,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);border-radius:8px;cursor:pointer;font-weight:600}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05;letter-spacing:-.02em}
+h1 span{color:var(--red)}
+.top p{margin:4px 0 0;color:var(--mut);max-width:60ch}
+.seg{display:flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="top">
+  <div><h1>Kritik <span>masası</span></h1>
+  <p>Görseli yükle, alanı kutula, hoca gibi kritik yaz. Pafta kritikleri Gemini'ye, çizim kritikleri Claude'a hazır istem olarak çıkar.</p></div>
+  <div class="seg" role="group" aria-label="İçerik türü">
+    <button id="tPafta" aria-pressed="true">Pafta görseli</button>
+    <button id="tPlan" aria-pressed="false">Plan / çizim</button>
+  </div>
+</header>
+
+<style>
+.work{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;padding:12px max(4vw,16px) 32px}
+@media(max-width:860px){.work{grid-template-columns:minmax(0,1fr)}}
+.paper{position:relative;border:1.5px dashed var(--line);border-radius:10px;min-height:360px;display:grid;place-items:center;background:light-dark(#fafafa,#181818);touch-action:none;user-select:none;overflow:hidden}
+.paper.has{border-style:solid;background:#fff}
+.paper img{display:block;max-width:100%;max-height:78vh;pointer-events:none}
+.stage{position:relative;display:inline-block}
+.box{position:absolute;border:2.5px solid var(--red);background:rgba(215,38,30,.08);border-radius:3px}
+.box b{position:absolute;top:-16px;left:-16px;width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font:600 22px/30px Caveat,cursive;text-align:center}
+.box.on{box-shadow:0 0 0 4px rgba(215,38,30,.35)}
+.empty{text-align:center;padding:24px;color:var(--mut)}
+.empty label{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;margin-top:10px;background:var(--red);color:#fff;border-radius:8px;font-weight:600;cursor:pointer}
+.hint{margin:8px 0 0;font-size:14px;color:var(--mut)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+</style>
+<main class="work">
+<section>
+  <div class="paper" id="paper">
+    <div class="empty" id="empty">
+      <div>Pafta ya da plan görselini buraya bırak</div>
+      <label for="file">Görsel seç</label>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div class="hint">PNG / JPG. DXF için önce PNG çıktı al.</div>
+    </div>
+  </div>
+  <p class="hint" id="howto">Kutu çizmek için görselin üzerinde sürükle. Kutuya dokununca kritiği seçilir.</p>
+  <div class="tools">
+    <button id="undo">Son kutuyu sil</button>
+    <button id="newImg">Başka görsel</button>
+    <button id="install" class="pri" hidden>Mac'e uygulama olarak kur</button>
+  </div>
+</section>
+
+<style>
+.side h2{margin:0 0 8px;font-size:20px}
+.list{display:grid;gap:10px}
+.item{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+.item.on{border-color:var(--red);background:var(--soft)}
+.item header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.item header b{width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font:600 20px/28px Caveat,cursive;text-align:center;flex:none}
+.item select{min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px;font-size:14px}
+.item .x{margin-left:auto;min-height:36px;padding:0 10px;border-color:var(--line);font-weight:400}
+textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:6px;padding:8px;font-size:16px;background:var(--bg);resize:vertical}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.quick button{min-height:32px;padding:0 10px;font-size:13px;font-weight:400;border-color:var(--line)}
+.none{color:var(--mut);border:1.5px dashed var(--line);border-radius:10px;padding:16px}
+</style>
+<aside class="side">
+  <h2>Kritikler</h2>
+  <div class="list" id="list"><div class="none">Henüz kutu yok. Görselde bir alan seç.</div></div>
+</aside>
+</main>
+
+<style>
+.out{padding:8px max(4vw,16px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.card{border:1.5px solid var(--ink);border-radius:10px;padding:14px}
+.card h3{margin:0 0 4px;font-size:18px}
+.card .who{font-size:14px;color:var(--mut);margin:0 0 10px}
+.card pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace;background:light-dark(#f6f6f6,#1b1b1b);border-radius:6px;padding:10px;max-height:320px;overflow:auto;margin:0 0 10px}
+.card img{width:100%;border:1px solid var(--line);border-radius:6px;margin-bottom:8px}
+.ok{color:var(--red);font-weight:600;margin-left:8px}
+</style>
+<section class="out" id="out" hidden>
+  <div class="card">
+    <h3>İşaretli görsel</h3>
+    <p class="who" id="markedHint">Telefonda uzun basıp kaydet, isteme ek olarak gönder.</p>
+    <img id="marked" alt="Numaralı kritik kutuları işaretlenmiş görsel">
+    <button class="pri" id="saveDl" hidden>İndirilenler'e kaydet</button><span class="ok" id="okSave"></span>
+  </div>
+  <div class="card" id="cG">
+    <h3>Gemini istemi</h3>
+    <p class="who">Pafta görseli düzeltmeleri. İşaretli görselle birlikte yapıştır.</p>
+    <pre id="pG"></pre><button class="pri" data-c="pG">Kopyala</button><span class="ok" id="okpG"></span>
+  </div>
+  <div class="card" id="cC">
+    <h3>Claude istemi</h3>
+    <p class="who">Çizim / plan revizyonu. DXF ile birlikte Claude'a gönder.</p>
+    <pre id="pC"></pre><button class="pri" data-c="pC">Kopyala</button><span class="ok" id="okpC"></span>
+  </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const paper=$('#paper'),empty=$('#empty'),file=$('#file'),list=$('#list'),out=$('#out');
+let type='pafta',img=null,stage=null,boxes=[],sel=-1,drag=null;
+const QUICK={pafta:['Kompozisyon dağınık','Yapay zeka render gibi, eskize çevir','Bağlantı öğesi bölümleri bağlamıyor','Fazla renk, tek vurgu kalsın','Ölçek insanı ekle','Yazı hiyerarşisi okunmuyor'],
+plan:['Sirkülasyon kopuk','Kapı mobilyaya açılıyor','Merdiven gerçek merdiven gibi çizilmemiş','Gereksiz çizgi / kesikli çizgi','Kot eksik','Kolon-duvar birleşimi temizlenmeli']};
+const ROUTE={pafta:'gemini',plan:'claude'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function setType(t){type=t;$('#tPafta').setAttribute('aria-pressed',t==='pafta');$('#tPlan').setAttribute('aria-pressed',t==='plan');renderList();build()}
+$('#tPafta').onclick=()=>setType('pafta');$('#tPlan').onclick=()=>setType('plan');
+
+function load(f){if(!f||!f.type.startsWith('image/'))return;const r=new FileReader();r.onload=()=>{
+  img=new Image();img.onload=()=>{boxes=[];sel=-1;paper.innerHTML='';paper.classList.add('has');
+    stage=document.createElement('div');stage.className='stage';stage.appendChild(img);paper.appendChild(stage);renderBoxes();renderList();build()};
+  img.src=r.result};r.readAsDataURL(f)}
+file.onchange=e=>load(e.target.files[0]);
+paper.addEventListener('dragover',e=>e.preventDefault());
+paper.addEventListener('drop',e=>{e.preventDefault();load(e.dataTransfer.files[0])});
+$('#newImg').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=e=>load(e.target.files[0]);i.click()};
+$('#undo').onclick=()=>{boxes.pop();sel=boxes.length-1;renderBoxes();renderList();build()};
+
+function rel(e){const r=img.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}}
+paper.addEventListener('pointerdown',e=>{if(!img)return;const hit=e.target.closest('.box');
+  if(hit){sel=+hit.dataset.i;renderBoxes();renderList();return}
+  const p=rel(e);drag={x0:p.x,y0:p.y,b:{x:p.x,y:p.y,w:0,h:0,t:'',r:ROUTE[type]}};boxes.push(drag.b);paper.setPointerCapture(e.pointerId)});
+paper.addEventListener('pointermove',e=>{if(!drag)return;const p=rel(e),b=drag.b;b.x=Math.min(p.x,drag.x0);b.y=Math.min(p.y,drag.y0);b.w=Math.abs(p.x-drag.x0);b.h=Math.abs(p.y-drag.y0);renderBoxes()});
+paper.addEventListener('pointerup',()=>{if(!drag)return;const b=drag.b;drag=null;
+  if(b.w<.015||b.h<.015){boxes.pop();renderBoxes();return}
+  sel=boxes.length-1;renderBoxes();renderList();const ta=list.querySelector(`[data-t="${sel}"]`);ta&&ta.focus();build()});
+
+function renderBoxes(){if(!stage)return;stage.querySelectorAll('.box').forEach(n=>n.remove());
+  boxes.forEach((b,i)=>{const d=document.createElement('div');d.className='box'+(i===sel?' on':'');d.dataset.i=i;
+    Object.assign(d.style,{left:b.x*100+'%',top:b.y*100+'%',width:b.w*100+'%',height:b.h*100+'%'});
+    const n=document.createElement('b');n.textContent=i+1;d.appendChild(n);stage.appendChild(d)})}
+
+function renderList(){if(!boxes.length){list.innerHTML='<div class="none">Henüz kutu yok. Görselde bir alan seç.</div>';return}
+  list.innerHTML=boxes.map((b,i)=>`<div class="item${i===sel?' on':''}" data-i="${i}">
+    <header><b>${i+1}</b><select data-r="${i}" aria-label="Kime gitsin">
+      <option value="gemini"${b.r==='gemini'?' selected':''}>Gemini (görsel)</option>
+      <option value="claude"${b.r==='claude'?' selected':''}>Claude (çizim)</option></select>
+      <button class="x" data-x="${i}" aria-label="${i+1}. kritiği sil">Sil</button></header>
+    <textarea data-t="${i}" placeholder="Hoca gibi yaz: bu bölüm ne eksik, nasıl olmalı?">${esc(b.t)}</textarea>
+    <div class="quick">${QUICK[type].map(q=>`<button data-q="${i}">${esc(q)}</button>`).join('')}</div></div>`).join('')}
+list.addEventListener('input',e=>{const t=e.target;if(t.dataset.t){boxes[+t.dataset.t].t=t.value;build()}});
+list.addEventListener('change',e=>{const t=e.target;if(t.dataset.r){boxes[+t.dataset.r].r=t.value;build()}});
+list.addEventListener('click',e=>{const t=e.target;
+  if(t.dataset.x){boxes.splice(+t.dataset.x,1);sel=-1;renderBoxes();renderList();build();return}
+  if(t.dataset.q){const i=+t.dataset.q,b=boxes[i];b.t=(b.t?b.t.trim()+'. ':'')+t.textContent;list.querySelector(`[data-t="${i}"]`).value=b.t;build();return}
+  const it=t.closest('.item');if(it&&t.tagName!=='TEXTAREA'&&t.tagName!=='SELECT'){sel=+it.dataset.i;renderBoxes();renderList()}});
+
+function where(b){const cx=b.x+b.w/2,cy=b.y+b.h/2;return(cy<.33?'üst':cy>.66?'alt':'orta')+'-'+(cx<.33?'sol':cx>.66?'sağ':'orta')}
+function marked(){const c=document.createElement('canvas'),W=img.naturalWidth,H=img.naturalHeight;c.width=W;c.height=H;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0);const s=Math.max(W,H)/900;
+  boxes.forEach((b,i)=>{g.strokeStyle='#d7261e';g.lineWidth=4*s;g.strokeRect(b.x*W,b.y*H,b.w*W,b.h*H);
+    const r=16*s,cx=b.x*W,cy=b.y*H;g.fillStyle='#d7261e';g.beginPath();g.arc(cx,cy,r,0,7);g.fill();
+    g.fillStyle='#fff';g.font=`700 ${20*s}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,cx,cy+s)});
+  return c.toDataURL('image/jpeg',.9)}
+
+function build(){const done=boxes.map((b,i)=>({...b,n:i+1})).filter(b=>b.t.trim());
+  out.hidden=!img||!done.length;if(out.hidden)return;$('#marked').src=marked();
+  const G=done.filter(b=>b.r==='gemini'),C=done.filter(b=>b.r==='claude');
+  $('#cG').hidden=!G.length;$('#cC').hidden=!C.length;
+  const line=b=>`${b.n}) [${where(b)} — kırmızı kutu ${b.n}] ${b.t.trim()}`;
+  $('#pG').textContent=G.length?`Ekteki pafta görselinde kırmızı numaralı kutularla işaretli alanlar var. Sadece bu alanları aşağıdaki kritiklere göre yeniden çiz; işaretsiz alanlara dokunma, kompozisyonu ve oranları koru.
+
+Kritikler:
+${G.map(line).join('\n')}
+
+Üslup kuralları:
+- Beyaz kâğıt üzerine öğrencinin hızlı kurşun kalem eskizi gibi; kahverengi/kraft zemin yok.
+- Yapay zeka render'ı gibi durmasın: parlak ışık, aşırı detay, fotogerçekçilik yok.
+- Tek vurgu rengi (kırmızı tonları), geri kalanı siyah-gri.
+- Paftayı bağlayan öğe (çizgi, iplik vb.) bölümleri gerçekten birbirine bağlasın, süs olmasın.
+- Kırmızı kutuları ve numaraları son görselden kaldır.
+Çıktı: düzeltilmiş görselin tamamı, aynı en-boy oranında.`:'';
+  $('#pC').textContent=C.length?`Ekteki ${type==='plan'?'plan/çizim':'pafta'} görselinde kırmızı numaralı kutularla işaretli alanlar için hoca kritikleri aşağıda. DXF dosyasını ekliyorum. Maddeleri sırayla, birbirine karıştırmadan uygula, listede olmayan hiçbir şeye dokunma; bitince madde | ✅/❌ | ne değişti tablosu ver ve önce/sonra görselini gönder.
+
+${C.map(line).join('\n')}`:''}
+
+document.addEventListener('click',async e=>{const id=e.target.dataset&&e.target.dataset.c;if(!id)return;
+  const ok=$('#ok'+id);const N=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.kritik;
+  if(N){N.postMessage({kind:'copy',text:$('#'+id).textContent});ok.textContent='Kopyalandı';setTimeout(()=>ok.textContent='',2500);return}
+  try{await navigator.clipboard.writeText($('#'+id).textContent);ok.textContent='Kopyalandı'}
+  catch{const r=document.createRange();r.selectNodeContents($('#'+id));const s=getSelection();s.removeAllRanges();s.addRange(r);ok.textContent='Seçildi, kopyala'}
+  setTimeout(()=>ok.textContent='',2500)});
+
+/* Masaüstü uygulaması */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.beginPath();g.roundRect(8,8,240,240,52);g.fill();
+  g.strokeStyle='#141414';g.lineWidth=10;g.strokeRect(54,58,148,140);
+  g.strokeStyle='#d7261e';g.lineWidth=12;g.strokeRect(96,96,96,74);
+  g.fillStyle='#d7261e';g.beginPath();g.arc(96,96,30,0,7);g.fill();
+  g.fillStyle='#fff';g.font='700 40px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('1',96,99);
+  return c.toDataURL('image/png')}
+(async()=>{for(let i=0;i<30&&!(window.claude&&claude.use);i++)await new Promise(r=>setTimeout(r,100));
+  if(!(window.claude&&claude.use)){ /* Mac uygulaması (yerel dosya): normal indirme çalışır */
+    $('#saveDl').hidden=false;$('#saveDl').textContent='Görseli indir';
+    $('#markedHint').textContent='İşaretli görseli indir, istemle birlikte gönder.';
+    $('#saveDl').onclick=()=>{const a=document.createElement('a'),t=new Date(),p=n=>String(n).padStart(2,'0');
+      const nm=`kritik-${t.getFullYear()}${p(t.getMonth()+1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.jpg`;
+      const N=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.kritik;
+      if(N)N.postMessage({kind:'save',name:nm,data:$('#marked').src});
+      else{a.href=$('#marked').src;a.download=nm;document.body.appendChild(a);a.click();a.remove()}$('#okSave').textContent='İndirildi';setTimeout(()=>$('#okSave').textContent='',2500)};
+    return}let d=null;try{d=await claude.use('desktop')}catch{}
+  if(!d)return;
+  if(!d.fs){const b=$('#install');const offer=s=>{if(s==='opened'||s==='cancelled')return;
+      const open=s==='installed'&&d.install.open;
+      if(open||s==='available'){b.hidden=false;b.textContent=open?'Uygulamayı aç':"Mac'e uygulama olarak kur";
+        b.onclick=()=>d.install[open?'open':'request']().then(offer,console.error)}else b.hidden=true};
+    try{offer(await d.install.state())}catch{}return}
+  d.app.dock.setIcon(drawIcon()).catch(console.error);
+  d.window.setOptions({width:1280,height:860,minWidth:760,minHeight:600}).catch(console.error);
+  $('#saveDl').hidden=false;$('#markedHint').textContent='İşaretli görseli İndirilenler klasörüne kaydet, istemle birlikte gönder.';
+  $('#saveDl').onclick=async()=>{const ok=$('#okSave');try{
+      const t=new Date(),p=n=>String(n).padStart(2,'0');
+      const name=`~/Downloads/kritik-${t.getFullYear()}${p(t.getMonth()+1)}${p(t.getDate())}-${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}.jpg`;
+      await d.fs.writeFile(name,$('#marked').src.split(',')[1],'base64');
+      ok.textContent='Kaydedildi';d.shell.showItemInFolder(name).catch(()=>{});
+    }catch(e){ok.textContent=String(e.message).startsWith('EPERM')?'Dosya izni verilmedi':'Kaydedilemedi'}
+    setTimeout(()=>ok.textContent='',3000)}})();
+}
+</script>
+</body>
+</html>
